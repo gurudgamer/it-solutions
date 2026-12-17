@@ -8,14 +8,19 @@ const sign=s=>crypto.createHmac('sha256',secret()).update(s).digest('hex');
 const mk=()=>{const e=Date.now()+12*3600e3;return e+'.'+sign(''+e)};
 function ok(req){const t=(req.headers.authorization||'').replace('Bearer ','');const[e,s]=t.split('.');if(!e||!s||+e<Date.now())return false;const a=Buffer.from(sign(e)),b=Buffer.from(s);return a.length===b.length&&crypto.timingSafeEqual(a,b)}
 const eq=(a,b)=>{const x=Buffer.from(''+a),y=Buffer.from(''+b);return x.length===y.length&&crypto.timingSafeEqual(x,y)};
+const pk=n=>sign('pdf'+n).slice(0,24);
 async function all(){const a=(await r('HGETALL','jobs'))||[];const o=[];for(let i=1;i<a.length;i+=2)o.push(JSON.parse(a[i]));return o.sort((x,y)=>x.n-y.n)}
-const tot=j=>j.qty*j.price*1.18;
+const sub=j=>j.qty*j.price,tot=j=>sub(j)*1.18;
 const inr=n=>'₹ '+Number(n).toLocaleString('en-IN',{minimumFractionDigits:2,maximumFractionDigits:2});
 const auto=()=>!!(process.env.WA_TOKEN&&process.env.WA_PHONE_ID);
-async function wa(j,text){if(!auto())return false;let p=(j.phone||'').replace(/\D/g,'');if(p.length===10)p='91'+p;
- try{const x=await fetch('https://graph.facebook.com/v20.0/'+process.env.WA_PHONE_ID+'/messages',{method:'POST',headers:{Authorization:'Bearer '+process.env.WA_TOKEN,'Content-Type':'application/json'},body:JSON.stringify({messaging_product:'whatsapp',to:p,type:'text',text:{body:text}})});return x.ok}catch(e){return false}}
+async function send(j,body){if(!auto())return false;let p=(j.phone||'').replace(/\D/g,'');if(p.length===10)p='91'+p;
+ try{const x=await fetch('https://graph.facebook.com/v20.0/'+process.env.WA_PHONE_ID+'/messages',{method:'POST',headers:{Authorization:'Bearer '+process.env.WA_TOKEN,'Content-Type':'application/json'},body:JSON.stringify(Object.assign({messaging_product:'whatsapp',to:p},body))});return x.ok}catch(e){return false}}
+const pdfUrl=(j,t,o)=>o+'/api/pdf?n='+j.n+'&type='+t+'&k='+pk(j.n);
 function msg(j,t,o){const f='\n\n— I.T. Solutions, +919458668577',l=o+'/?t='+j.n;
  if(t==='rec')return `Hello ${j.name}, welcome to I.T. Solutions! 🎉 We have received your ${j.item}. Your ticket is *TKT-${j.n}*.\nTrack status anytime: ${l}`+f;
- if(t==='rdy')return `Good news ${j.name}! Your ${j.item} (TKT-${j.n}) is *ready to collect*.\nBill total: *${inr(tot(j))}* incl. 18% GST.\nBill: ${l}\n\nPlease share your feedback: ${REVIEW}`+f;
+ if(t==='est')return `Hello ${j.name}, estimate for TKT-${j.n} (${j.item}):\nSub total ${inr(sub(j))}\nGST 18% ${inr(sub(j)*.18)}\n*Total ${inr(tot(j))}*\nExpected time: ${j.days} day(s).\nEstimate PDF: ${pdfUrl(j,'estimate',o)}\nPlease reply to approve.`+f;
+ if(t==='rdy')return `Good news ${j.name}! Your ${j.item} (TKT-${j.n}) is *ready to collect*.\nBill total: *${inr(tot(j))}* incl. 18% GST.\nBill PDF: ${pdfUrl(j,'bill',o)}\nTrack: ${l}\n\nPlease share your feedback: ${REVIEW}`+f;
  return `Update on TKT-${j.n} (${j.item}): status is now *${j.status}*.\nTrack: ${l}`+f}
-module.exports={r,mk,ok,eq,all,wa,msg,cats,auto};
+async function notify(j,t,o){await send(j,{type:'text',text:{body:msg(j,t,o)}});
+ if(t==='est'||t==='rdy')await send(j,{type:'document',document:{link:pdfUrl(j,t==='rdy'?'bill':'estimate',o),filename:(t==='rdy'?'Bill':'Estimate')+'-TKT-'+j.n+'.pdf'}})}
+module.exports={r,mk,ok,eq,pk,all,notify,cats,auto,sub,tot};

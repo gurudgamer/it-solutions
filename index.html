@@ -38,7 +38,7 @@ input:focus,select:focus,textarea:focus{outline:2px solid #ec4899;border-color:t
 <div>Item / model<input id="item" placeholder="e.g. HP laptop, 4-camera CCTV"></div></div>
 What is the problem or requirement?<textarea id="issue" rows="2"></textarea><input class="hp" id="website" tabindex="-1" autocomplete="off">
 <button id="sb" onclick="submitReq()">Submit request</button><div id="err" class="mu"></div></div>
-<div class="card"><h2 style="margin-top:0">🔎 Check your ticket status</h2><div class="row"><div>Ticket number<input id="tn" inputmode="numeric" placeholder="e.g. 1001"></div><div>Mobile number used<input id="tp" inputmode="tel"></div></div>
+<div class="card"><h2 style="margin-top:0">🔎 Check your ticket status</h2><div class="row"><div>Ticket number (optional)<input id="tn" inputmode="numeric" placeholder="e.g. 1001"></div><div>Your mobile number<input id="tp" inputmode="tel" placeholder="10 digits"></div></div>
 <button onclick="track()">Check status</button></div><div id="res"></div></main>
 <script>
 const ST=["Received","Diagnosing","Estimate Sent","In Repair","Ready to Collect","Delivered"],$=i=>document.getElementById(i),REVIEW="https://g.page/it-solutions-lucknow/review?gm";
@@ -52,13 +52,14 @@ async function submitReq(){$("err").textContent="";$("sb").disabled=true;
  <a href="https://wa.me/919458668577?text=${encodeURIComponent("Hello I.T. Solutions, my ticket is TKT-"+d.n)}" target="_blank"><button class="w">💬 Chat with us on WhatsApp</button></a></div>`;
  $("tn").value=d.n;$("tp").value=$("phone").value;track();window.scrollTo(0,0)
  }catch(e){$("err").textContent="Could not submit. Please call +919458668577."}finally{$("sb").disabled=false}}
-async function track(){const r=await fetch("/api/track?n="+encodeURIComponent($("tn").value)+"&phone="+encodeURIComponent($("tp").value));const j=await r.json();
- if(!r.ok){$("res").innerHTML=`<div class="card">${esc(j.error)}</div>`;return}
- const i=ST.indexOf(j.status),eta=new Date(j.eta).toLocaleDateString("en-IN",{day:"2-digit",month:"short",year:"numeric"}),sub=j.qty*j.price;
- $("res").innerHTML=`<div class="card"><h2 style="margin:0">TKT-${j.n}</h2><div class="mu">${esc(j.cat)}: ${esc(j.item)}</div>
+function card(j){const i=ST.indexOf(j.status),eta=new Date(j.eta).toLocaleDateString("en-IN",{day:"2-digit",month:"short",year:"numeric"}),sub=j.qty*j.price;
+ return `<div class="card"><h2 style="margin:0">TKT-${j.n}</h2><div class="mu">${esc(j.cat)}: ${esc(j.item)}</div>
  <div class="steps">${ST.map((s,k)=>`<div class="${k<=i?"on":""}">${s}</div>`).join("")}</div>
  <p><b>Status:</b> ${j.status}<br><b>Expected completion:</b> ${eta} (${j.days} day${j.days==1?"":"s"})<br>${j.quoted?`<b>Estimate:</b> ${inr(sub)} + 18% GST = <b>${inr(sub*1.18)}</b>`:"<b>Estimate:</b> will be shared after diagnosis"}</p>
- ${i>=4?`<p>✅ <b>Your device is ready to collect!</b> Please bring this ticket number.</p><a href="${REVIEW}" target="_blank"><button>⭐ Rate us on Google</button></a>`:""}
- <h3>Timeline</h3>${j.log.slice().reverse().map(l=>`<div class="mu">${fd(l.t)} · ${esc(l.s)} ${esc(l.note||"")}</div>`).join("")}</div>`}
+ <div class="acts">${j.quoted?`<a href="/api/pdf?n=${j.n}&type=estimate&k=${j.k}" target="_blank"><button class="g">📄 Estimate PDF</button></a>`:""}${i>=4?`<a href="/api/pdf?n=${j.n}&type=bill&k=${j.k}" target="_blank"><button class="g">🧾 Bill PDF</button></a><a href="${REVIEW}" target="_blank"><button>⭐ Rate us on Google</button></a>`:""}</div>
+ ${i>=4?`<p>✅ <b>Your device is ready to collect!</b></p>`:""}<h3>Timeline</h3>${j.log.slice().reverse().map(l=>`<div class="mu">${fd(l.t)} · ${esc(l.s)} ${esc(l.note||"")}</div>`).join("")}</div>`}
+async function track(){const ph=$("tp").value;if(ph.replace(/\D/g,"").length<10){$("res").innerHTML=`<div class="card">Please enter the 10-digit mobile number you gave us.</div>`;return}
+ let r,j;try{r=await fetch("/api/track?n="+encodeURIComponent($("tn").value)+"&phone="+encodeURIComponent(ph));j=await r.json()}catch(e){$("res").innerHTML=`<div class="card">Could not reach the server. Please try again or call +919458668577.</div>`;return}
+ $("res").innerHTML=r.ok?j.tickets.map(card).join(""):`<div class="card">${esc(j.error||"Something went wrong")}</div>`}
 const q=new URLSearchParams(location.search).get("t");if(q)$("tn").value=q.replace(/\D/g,"");
 </script></body></html>
