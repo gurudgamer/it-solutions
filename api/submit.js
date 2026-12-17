@@ -1,5 +1,6 @@
 const L=require('./_lib');
 module.exports=async(req,res)=>{
+ if(req.query&&req.query.ping)return res.json({ok:1});
  try{
  if(req.method!=='POST')return res.status(405).end();
  const b=req.body||{};if(b.website)return res.json({ok:true});

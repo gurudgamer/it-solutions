@@ -61,5 +61,6 @@ function card(j){const i=ST.indexOf(j.status),eta=new Date(j.eta).toLocaleDateSt
 async function track(){const ph=$("tp").value;if(ph.replace(/\D/g,"").length<10){$("res").innerHTML=`<div class="card">Please enter the 10-digit mobile number you gave us.</div>`;return}
  let r,j;try{r=await fetch("/api/track?n="+encodeURIComponent($("tn").value)+"&phone="+encodeURIComponent(ph));j=await r.json()}catch(e){$("res").innerHTML=`<div class="card">Could not reach the server. Please try again or call +919458668577.</div>`;return}
  $("res").innerHTML=r.ok?j.tickets.map(card).join(""):`<div class="card">${esc(j.error||"Something went wrong")}</div>`}
+fetch("/api/submit?ping=1").catch(()=>{});fetch("/api/track?ping=1").catch(()=>{});
 const q=new URLSearchParams(location.search).get("t");if(q)$("tn").value=q.replace(/\D/g,"");
 </script></body></html>

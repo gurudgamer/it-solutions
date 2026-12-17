@@ -1,5 +1,6 @@
 const L=require('./_lib');
 module.exports=async(req,res)=>{
+ if(req.query&&req.query.ping)return res.json({ok:1});
  try{
  const n=(''+(req.query.n||'')).replace(/\D/g,''),ph=(''+(req.query.phone||'')).replace(/\D/g,'').slice(-10);
  if(ph.length!==10)return res.status(400).json({error:'Please enter the 10-digit mobile number you gave us.'});
