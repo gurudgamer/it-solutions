@@ -7,19 +7,24 @@ function words(n){n=Math.round(n);if(!n)return'Zero';let s='';for(const[v,t]of[[
 module.exports=async(req,res)=>{
  try{
  if(req.query.ping)return res.json({ok:1});
- const n=(''+(req.query.n||'')).replace(/\D/g,''),k=''+(req.query.k||''),type=['bill','sale'].includes(req.query.type)?req.query.type:'estimate',P='#6c63d8';
- let lines,M;
- if(type==='sale'){
+ const n=(''+(req.query.n||'')).replace(/\D/g,''),k=''+(req.query.k||''),type=['bill','sale','quote'].includes(req.query.type)?req.query.type:'estimate',P='#6c63d8';
+ let lines,M,gm='ex';
+ if(type==='quote'){
+  if(!n||!L.eq(k,L.pk('q'+n)))return res.status(403).send('Invalid link');
+  const raw=await L.r('HGET','quotes',n);if(!raw)return res.status(404).send('Not found');const q=JSON.parse(raw);
+  lines=q.lines.map(l=>({name:l.name,desc:'',qty:l.qty,rate:l.rate,gst:l.gst||0}));gm=q.gm||'ex';
+  M={title:'Quotation',no:'QT-'+('000'+n).slice(-4),name:q.name,phone:q.phone||'',date:new Date(q.created),tid:'',terms:'This quotation is valid for '+(q.valid||7)+' days.'+(q.note?' '+q.note:'')};
+ }else if(type==='sale'){
   if(!n||!L.eq(k,L.pk('s'+n)))return res.status(403).send('Invalid link');
   const raw=await L.r('HGET','sales',n);if(!raw)return res.status(404).send('Not found');const s=JSON.parse(raw);
-  lines=s.lines.map(l=>({name:l.name,desc:'',qty:l.qty,rate:l.rate,gst:l.gst||0}));
+  lines=s.lines.map(l=>({name:l.name,desc:'',qty:l.qty,rate:l.rate,gst:l.gst||0}));gm=s.gm||'ex';
   M={title:'Invoice',no:'INV-'+('000'+n).slice(-4),name:s.name,phone:s.phone||'',date:new Date(s.created),tid:'',terms:'Thank you for shopping with us.'};
  }else{
   if(!n||!L.eq(k,L.pk(n)))return res.status(403).send('Invalid link');
   const raw=await L.r('HGET','jobs',n);if(!raw)return res.status(404).send('Not found');const j=JSON.parse(raw),B=type==='bill';
   if(!B&&!(j.price>0))return res.status(409).send('Your estimate is not ready yet. Please check again soon.');
   if(B&&['Ready to Collect','Delivered'].indexOf(j.status)<0)return res.status(409).send('Your bill will be available once your item is ready.');
-  lines=[{name:j.item,desc:((j.cat||'')+(j.issue?' - '+j.issue:'')).slice(0,160),qty:j.qty,rate:j.price,gst:18}];
+  lines=[{name:j.item,desc:((j.cat||'')+(j.issue?' - '+j.issue:'')).slice(0,160),qty:j.qty,rate:j.price,gst:j.gr==null?18:j.gr}];gm=j.gm||'ex';
   M={title:B?'Invoice':'Estimate',no:''+j.n,name:j.name,phone:j.phone,date:B?new Date():new Date(j.created),tid:'TKT-'+j.n,terms:B?'Thank you for doing business with us.':'Thank you for doing business with us. This estimate is valid for 7 days. Final bill may change if additional work is needed.'};
  }
  const date=M.date.toLocaleDateString('en-GB',{timeZone:'Asia/Kolkata'}).replace(/\//g,'-');
@@ -36,17 +41,17 @@ module.exports=async(req,res)=>{
  doc.font('Helvetica-Bold').text(M.title+' Details',355,168,{width:200,align:'right'});
  doc.font('Helvetica').text('No.: '+M.no,355,184,{width:200,align:'right'}).text('Date: '+date,355,198,{width:200,align:'right'});if(M.tid)doc.text('Ticket: '+M.tid,355,212,{width:200,align:'right'});
  doc.rect(40,240,515,24).fill(P);doc.fillColor('#fff').font('Helvetica-Bold').fontSize(9);
- doc.text('#',48,248).text('Item name',70,248).text('Qty',300,248,{width:40,align:'right'}).text('Rate',345,248,{width:70,align:'right'}).text('GST',420,248,{width:60,align:'right'}).text('Amount',485,248,{width:65,align:'right'});
+ doc.text('#',48,248).text('Item name',70,248).text('Qty',300,248,{width:40,align:'right'}).text(gm==='inc'?'Rate (incl.)':'Rate',345,248,{width:70,align:'right'}).text('GST',420,248,{width:60,align:'right'}).text('Amount',485,248,{width:65,align:'right'});
  let y=276,sub=0,g=0;
- lines.forEach((l,i)=>{const s=l.qty*l.rate,gg=s*l.gst/100;sub+=s;g+=gg;if(y>640){doc.addPage();y=50}
+ let tot=0;lines.forEach((l,i)=>{const c=L.calc(gm,l.gst,l.qty*l.rate),s=c.sub,gg=c.g;sub+=s;g+=gg;tot+=c.t;if(y>640){doc.addPage();y=50}
   doc.font('Helvetica-Bold').fontSize(10).fillColor('#111').text(''+(i+1),48,y).text(l.name,70,y,{width:220});const h=doc.y;
   if(l.desc)doc.font('Helvetica').fontSize(8.5).fillColor('#555').text(l.desc,70,h+1,{width:220});
-  doc.fillColor('#111').font('Helvetica').fontSize(9.5).text(''+l.qty,300,y,{width:40,align:'right'}).text('Rs. '+fmt(l.rate),345,y,{width:70,align:'right'}).text('Rs. '+fmt(gg),420,y,{width:60,align:'right'}).text('Rs. '+fmt(s+gg),485,y,{width:65,align:'right'});
+  doc.fillColor('#111').font('Helvetica').fontSize(9.5).text(''+l.qty,300,y,{width:40,align:'right'}).text('Rs. '+fmt(l.rate),345,y,{width:70,align:'right'}).text(gm==='none'?'-':'Rs. '+fmt(gg),420,y,{width:60,align:'right'}).text('Rs. '+fmt(c.t),485,y,{width:65,align:'right'});
   y=Math.max(doc.y,h+(l.desc?12:0))+10});
- const tot=sub+g;let ty=y+4;if(ty>600){doc.addPage();ty=50}
+ let ty=y+4;if(ty>600){doc.addPage();ty=50}
  doc.moveTo(40,ty).lineTo(555,ty).lineWidth(.5).strokeColor('#999').stroke();
  let r=ty+12;const row=(a,b)=>{doc.font('Helvetica').fontSize(10).fillColor('#111').text(a,330,r,{width:120}).text('Rs. '+fmt(b),440,r,{width:110,align:'right'});r+=18};
- row('Sub Total',sub);row('SGST',g/2);row('CGST',g/2);
+ row(gm==='inc'?'Taxable Value':'Sub Total',sub);if(g>0){row('SGST',g/2);row('CGST',g/2)}
  doc.rect(325,r-2,230,22).fill(P);doc.fillColor('#fff').font('Helvetica-Bold').fontSize(11).text('Total',332,r+3,{width:100}).text('Rs. '+fmt(tot),430,r+3,{width:120,align:'right'});r+=40;
  doc.fillColor('#111').font('Helvetica-Bold').fontSize(10).text(M.title+' Amount In Words',40,ty+12,{width:260});
  doc.font('Helvetica').fontSize(9.5).text(words(tot),40,ty+28,{width:260});

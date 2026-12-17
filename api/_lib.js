@@ -10,7 +10,8 @@ function ok(req){const t=(req.headers.authorization||'').replace('Bearer ','');c
 const eq=(a,b)=>{const x=Buffer.from(''+a),y=Buffer.from(''+b);return x.length===y.length&&crypto.timingSafeEqual(x,y)};
 const pk=n=>sign('pdf'+n).slice(0,24);
 async function all(){const a=(await r('HGETALL','jobs'))||[];const o=[];for(let i=1;i<a.length;i+=2)o.push(JSON.parse(a[i]));return o.sort((x,y)=>x.n-y.n)}
-const sub=j=>j.qty*j.price,tot=j=>sub(j)*1.18;
+const calc=(gm,r,b)=>{r=gm==='none'?0:r;if(gm==='inc'){const s=b/(1+r/100);return{sub:s,g:b-s,t:b}}const g=b*r/100;return{sub:b,g,t:b+g}};
+const jc=j=>calc(j.gm||'ex',j.gr==null?18:j.gr,j.qty*j.price),sub=j=>jc(j).sub,tot=j=>jc(j).t;
 const inr=n=>'₹ '+Number(n).toLocaleString('en-IN',{minimumFractionDigits:2,maximumFractionDigits:2});
 const auto=()=>!!(process.env.WA_TOKEN&&process.env.WA_PHONE_ID);
 async function send(j,body){if(!auto())return false;let p=(j.phone||'').replace(/\D/g,'');if(p.length===10)p='91'+p;
@@ -18,9 +19,9 @@ async function send(j,body){if(!auto())return false;let p=(j.phone||'').replace(
 const pdfUrl=(j,t,o)=>o+'/api/pdf?n='+j.n+'&type='+t+'&k='+pk(j.n);
 function msg(j,t,o){const f='\n\n— I.T. Solutions, +919458668577',l=o+'/?t='+j.n;
  if(t==='rec')return `Hello ${j.name}, welcome to I.T. Solutions! 🎉 We have received your ${j.item}. Your ticket is *TKT-${j.n}*.\nTrack status anytime: ${l}`+f;
- if(t==='est')return `Hello ${j.name}, estimate for TKT-${j.n} (${j.item}):\nSub total ${inr(sub(j))}\nGST 18% ${inr(sub(j)*.18)}\n*Total ${inr(tot(j))}*\nExpected time: ${j.days} day(s).\nEstimate PDF: ${pdfUrl(j,'estimate',o)}\nPlease reply to approve.`+f;
- if(t==='rdy')return `Good news ${j.name}! Your ${j.item} (TKT-${j.n}) is *ready to collect*.\nBill total: *${inr(tot(j))}* incl. 18% GST.\nBill PDF: ${pdfUrl(j,'bill',o)}\nTrack: ${l}\n\nPlease share your feedback: ${REVIEW}`+f;
+ if(t==='est')return `Hello ${j.name}, estimate for TKT-${j.n} (${j.item}):\nSub total ${inr(sub(j))}\n${jc(j).g?"GST "+(j.gr==null?18:j.gr)+"% "+inr(jc(j).g)+"\n":""}*Total ${inr(tot(j))}*\nExpected time: ${j.days} day(s).\nEstimate PDF: ${pdfUrl(j,'estimate',o)}\nPlease reply to approve.`+f;
+ if(t==='rdy')return `Good news ${j.name}! Your ${j.item} (TKT-${j.n}) is *ready to collect*.\nBill total: *${inr(tot(j))}*${jc(j).g?" incl. GST":""}.\nBill PDF: ${pdfUrl(j,'bill',o)}\nTrack: ${l}\n\nPlease share your feedback: ${REVIEW}`+f;
  return `Update on TKT-${j.n} (${j.item}): status is now *${j.status}*.\nTrack: ${l}`+f}
 async function notify(j,t,o){await send(j,{type:'text',text:{body:msg(j,t,o)}});
  if(t==='est'||t==='rdy')await send(j,{type:'document',document:{link:pdfUrl(j,t==='rdy'?'bill':'estimate',o),filename:(t==='rdy'?'Bill':'Estimate')+'-TKT-'+j.n+'.pdf'}})}
-module.exports={r,mk,ok,eq,pk,all,notify,cats,auto,sub,tot};
+module.exports={r,mk,ok,eq,pk,all,notify,cats,auto,sub,tot,calc,jc};

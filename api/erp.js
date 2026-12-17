@@ -1,13 +1,13 @@
 const L=require('./_lib');
-const C=['jobs','sales','products','purchases','expenses'];
+const C=['jobs','sales','products','purchases','expenses','quotes'];
 const get=async c=>{const a=(await L.r('HGETALL',c))||[];const o=[];for(let i=1;i<a.length;i+=2)o.push(JSON.parse(a[i]));return o.sort((x,y)=>x.n-y.n)};
 module.exports=async(req,res)=>{try{
  if(req.query.ping)return res.json({ok:1});
  if(!L.ok(req))return res.status(401).json({error:'Login required'});
  const c=req.query.c;
- if(req.method==='GET'){const[jobs,sales,products,purchases,expenses]=await Promise.all(C.map(get));
-  return res.json({jobs:jobs.map(j=>({...j,k:L.pk(j.n)})),sales:sales.map(s=>({...s,k:L.pk('s'+s.n)})),products,purchases,expenses,auto:L.auto()})}
- if(!['sales','products','purchases','expenses'].includes(c))return res.status(400).json({error:'bad collection'});
+ if(req.method==='GET'){const[jobs,sales,products,purchases,expenses,quotes]=await Promise.all(C.map(get));
+  return res.json({jobs:jobs.map(j=>({...j,k:L.pk(j.n)})),sales:sales.map(s=>({...s,k:L.pk('s'+s.n)})),products,purchases,expenses,quotes:quotes.map(q=>({...q,k:L.pk('q'+q.n)})),auto:L.auto()})}
+ if(!['sales','products','purchases','expenses','quotes'].includes(c))return res.status(400).json({error:'bad collection'});
  const it=(req.body||{}).item||{};delete it.k;delete it.tmp;
  if(req.method==='POST'){it.n=await L.r('INCR','seq_'+c);const up=[];
   if(c==='sales')for(const l of it.lines||[]){if(l.pid){const raw=await L.r('HGET','products',''+l.pid);if(raw){const p=JSON.parse(raw);p.stock=(p.stock||0)-l.qty;await L.r('HSET','products',''+p.n,JSON.stringify(p));up.push(p)}}}
