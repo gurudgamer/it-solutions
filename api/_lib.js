@@ -1,0 +1,21 @@
+const crypto=require('crypto');
+const U=process.env.KV_REST_API_URL||process.env.UPSTASH_REDIS_REST_URL,T=process.env.KV_REST_API_TOKEN||process.env.UPSTASH_REDIS_REST_TOKEN;
+const REVIEW='https://g.page/it-solutions-lucknow/review?gm';
+const cats=['Laptop','Desktop','MacBook','CCTV','Projector','Networking','Printer','Other'];
+async function r(...c){if(!U||!T)throw new Error('Database not connected');const x=await fetch(U,{method:'POST',headers:{Authorization:'Bearer '+T},body:JSON.stringify(c)});const d=await x.json();if(d.error)throw new Error(d.error);return d.result}
+const secret=()=>process.env.AUTH_SECRET||process.env.ADMIN_PASS||'change-me';
+const sign=s=>crypto.createHmac('sha256',secret()).update(s).digest('hex');
+const mk=()=>{const e=Date.now()+12*3600e3;return e+'.'+sign(''+e)};
+function ok(req){const t=(req.headers.authorization||'').replace('Bearer ','');const[e,s]=t.split('.');if(!e||!s||+e<Date.now())return false;const a=Buffer.from(sign(e)),b=Buffer.from(s);return a.length===b.length&&crypto.timingSafeEqual(a,b)}
+const eq=(a,b)=>{const x=Buffer.from(''+a),y=Buffer.from(''+b);return x.length===y.length&&crypto.timingSafeEqual(x,y)};
+async function all(){const a=(await r('HGETALL','jobs'))||[];const o=[];for(let i=1;i<a.length;i+=2)o.push(JSON.parse(a[i]));return o.sort((x,y)=>x.n-y.n)}
+const tot=j=>j.qty*j.price*1.18;
+const inr=n=>'₹ '+Number(n).toLocaleString('en-IN',{minimumFractionDigits:2,maximumFractionDigits:2});
+const auto=()=>!!(process.env.WA_TOKEN&&process.env.WA_PHONE_ID);
+async function wa(j,text){if(!auto())return false;let p=(j.phone||'').replace(/\D/g,'');if(p.length===10)p='91'+p;
+ try{const x=await fetch('https://graph.facebook.com/v20.0/'+process.env.WA_PHONE_ID+'/messages',{method:'POST',headers:{Authorization:'Bearer '+process.env.WA_TOKEN,'Content-Type':'application/json'},body:JSON.stringify({messaging_product:'whatsapp',to:p,type:'text',text:{body:text}})});return x.ok}catch(e){return false}}
+function msg(j,t,o){const f='\n\n— I.T. Solutions, +919458668577',l=o+'/?t='+j.n;
+ if(t==='rec')return `Hello ${j.name}, welcome to I.T. Solutions! 🎉 We have received your ${j.item}. Your ticket is *TKT-${j.n}*.\nTrack status anytime: ${l}`+f;
+ if(t==='rdy')return `Good news ${j.name}! Your ${j.item} (TKT-${j.n}) is *ready to collect*.\nBill total: *${inr(tot(j))}* incl. 18% GST.\nBill: ${l}\n\nPlease share your feedback: ${REVIEW}`+f;
+ return `Update on TKT-${j.n} (${j.item}): status is now *${j.status}*.\nTrack: ${l}`+f}
+module.exports={r,mk,ok,eq,all,wa,msg,cats,auto};
