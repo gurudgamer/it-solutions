@@ -1,7 +1,7 @@
 const crypto=require('crypto');
 const U=process.env.KV_REST_API_URL||process.env.UPSTASH_REDIS_REST_URL,T=process.env.KV_REST_API_TOKEN||process.env.UPSTASH_REDIS_REST_TOKEN;
 const REVIEW='https://g.page/it-solutions-lucknow/review?gm';
-const cats=['Laptop','Desktop','MacBook','CCTV','Projector','Networking','Printer','Other'];
+const cats=['Laptop','Desktop','MacBook','CCTV','Projector','Networking','Printer','Data Recovery','Other'];
 async function r(...c){if(!U||!T)throw new Error('Database not connected');const x=await fetch(U,{method:'POST',headers:{Authorization:'Bearer '+T},body:JSON.stringify(c)});const d=await x.json();if(d.error)throw new Error(d.error);return d.result}
 const secret=()=>process.env.AUTH_SECRET||process.env.ADMIN_PASS||'change-me';
 const sign=s=>crypto.createHmac('sha256',secret()).update(s).digest('hex');
@@ -20,7 +20,7 @@ const pdfUrl=(j,t,o)=>o+'/api/pdf?n='+j.n+'&type='+t+'&k='+pk(j.n);
 function msg(j,t,o){const f='\n\n— I.T. Solutions, +919458668577',l=o+'/?t='+j.n;
  if(t==='rec')return `Hello ${j.name}, welcome to I.T. Solutions! 🎉 We have received your ${j.item}. Your ticket is *TKT-${j.n}*.\nTrack status anytime: ${l}`+f;
  if(t==='est')return `Hello ${j.name}, estimate for TKT-${j.n} (${j.item}):\nSub total ${inr(sub(j))}\n${jc(j).g?"GST "+(j.gr==null?18:j.gr)+"% "+inr(jc(j).g)+"\n":""}*Total ${inr(tot(j))}*\nExpected time: ${j.days} day(s).\nEstimate PDF: ${pdfUrl(j,'estimate',o)}\nPlease reply to approve.`+f;
- if(t==='rdy')return `Good news ${j.name}! Your ${j.item} (TKT-${j.n}) is *ready to collect*.\nBill total: *${inr(tot(j))}*${jc(j).g?" incl. GST":""}.\nBill PDF: ${pdfUrl(j,'bill',o)}\nTrack: ${l}\n\nPlease share your feedback: ${REVIEW}`+f;
+ if(t==='rdy')return `Good news ${j.name}! Your ${j.item} (TKT-${j.n}) is *ready to collect*.\nBill total: *${inr(tot(j))}*${jc(j).g?" incl. GST":""}.${j.pay==='Paid'?' Paid in full.':(j.paid>0?' Balance due: '+inr(tot(j)-j.paid)+'.':'')}\nBill PDF: ${pdfUrl(j,'bill',o)}\nTrack: ${l}\n\nPlease share your feedback: ${REVIEW}`+f;
  return `Update on TKT-${j.n} (${j.item}): status is now *${j.status}*.\nTrack: ${l}`+f}
 async function notify(j,t,o){await send(j,{type:'text',text:{body:msg(j,t,o)}});
  if(t==='est'||t==='rdy')await send(j,{type:'document',document:{link:pdfUrl(j,t==='rdy'?'bill':'estimate',o),filename:(t==='rdy'?'Bill':'Estimate')+'-TKT-'+j.n+'.pdf'}})}

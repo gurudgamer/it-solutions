@@ -34,7 +34,7 @@ input:focus,select:focus,textarea:focus{outline:2px solid #ec4899;border-color:t
 <main><div id="welcome"></div>
 <div class="card"><h2 style="margin-top:0">📝 Submit your laptop, desktop, CCTV or any inquiry</h2><div class="row">
 <div>Your name<input id="name"></div><div>WhatsApp / mobile number<input id="phone" inputmode="tel" placeholder="10 digits"></div>
-<div>Category<select id="cat"><option>Laptop</option><option>Desktop</option><option>MacBook</option><option>CCTV</option><option>Projector</option><option>Networking</option><option>Printer</option><option>Other</option></select></div>
+<div>Category<select id="cat"><option>Laptop</option><option>Desktop</option><option>MacBook</option><option>CCTV</option><option>Projector</option><option>Networking</option><option>Printer</option><option>Data Recovery</option><option>Other</option></select></div>
 <div>Item / model<input id="item" placeholder="e.g. HP laptop, 4-camera CCTV"></div></div>
 What is the problem or requirement?<textarea id="issue" rows="2"></textarea><input class="hp" id="website" tabindex="-1" autocomplete="off">
 <button id="sb" onclick="submitReq()">Submit request</button><div id="err" class="mu"></div></div>
@@ -55,7 +55,7 @@ async function submitReq(){$("err").textContent="";$("sb").disabled=true;
 function card(j){const i=ST.indexOf(j.status),eta=new Date(j.eta).toLocaleDateString("en-IN",{day:"2-digit",month:"short",year:"numeric"}),sub=j.qty*j.price;
  return `<div class="card"><h2 style="margin:0">TKT-${j.n}</h2><div class="mu">${esc(j.cat)}: ${esc(j.item)}</div>
  <div class="steps">${ST.map((s,k)=>`<div class="${k<=i?"on":""}">${s}</div>`).join("")}</div>
- <p><b>Status:</b> ${j.status}<br><b>Expected completion:</b> ${eta} (${j.days} day${j.days==1?"":"s"})<br>${j.quoted?`<b>Estimate:</b> ${inr(j.sub)}${j.g?` + GST ${inr(j.g)}`:} = <b>${inr(j.total)}</b>${j.gm=="none"?" (no GST)":j.gm=="inc"?" (incl. GST)":""}`:"<b>Estimate:</b> will be shared after diagnosis"}</p>
+ <p><b>Status:</b> ${j.status}<br><b>Expected completion:</b> ${eta} (${j.days} day${j.days==1?"":"s"})<br>${j.quoted?`<b>Estimate:</b> ${inr(j.sub)}${j.g?` + GST ${inr(j.g)}`:} = <b>${inr(j.total)}</b>${j.gm=="none"?" (no GST)":j.gm=="inc"?" (incl. GST)":""}`:"<b>Estimate:</b> will be shared after diagnosis"}${i>=4&&j.quoted?`<br><b>Payment:</b> ${j.pay=="Paid"?"✅ Paid":j.pay=="Partial"?"Part paid, balance "+inr(j.total-j.paid):"Pending"}`:""}</p>
  <div class="acts">${j.quoted?`<a href="/api/pdf?n=${j.n}&type=estimate&k=${j.k}" target="_blank"><button class="g">📄 Estimate PDF</button></a>`:""}${i>=4?`<a href="/api/pdf?n=${j.n}&type=bill&k=${j.k}" target="_blank"><button class="g">🧾 Bill PDF</button></a><a href="${REVIEW}" target="_blank"><button>⭐ Rate us on Google</button></a>`:""}</div>
  ${i>=4?`<p>✅ <b>Your device is ready to collect!</b></p>`:""}<h3>Timeline</h3>${j.log.slice().reverse().map(l=>`<div class="mu">${fd(l.t)} · ${esc(l.s)} ${esc(l.note||"")}</div>`).join("")}</div>`}
 async function track(){const ph=$("tp").value;if(ph.replace(/\D/g,"").length<10){$("res").innerHTML=`<div class="card">Please enter the 10-digit mobile number you gave us.</div>`;return}

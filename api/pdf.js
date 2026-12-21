@@ -18,14 +18,14 @@ module.exports=async(req,res)=>{
   if(!n||!L.eq(k,L.pk('s'+n)))return res.status(403).send('Invalid link');
   const raw=await L.r('HGET','sales',n);if(!raw)return res.status(404).send('Not found');const s=JSON.parse(raw);
   lines=s.lines.map(l=>({name:l.name,desc:'',qty:l.qty,rate:l.rate,gst:l.gst||0}));gm=s.gm||'ex';
-  M={title:'Invoice',no:'INV-'+('000'+n).slice(-4),name:s.name,phone:s.phone||'',date:new Date(s.created),tid:'',terms:'Thank you for shopping with us.'};
+  M={title:'Invoice',no:'INV-'+('000'+n).slice(-4),name:s.name,phone:s.phone||'',date:new Date(s.created),tid:'',pay:s.pay,terms:'Thank you for shopping with us.'};
  }else{
   if(!n||!L.eq(k,L.pk(n)))return res.status(403).send('Invalid link');
   const raw=await L.r('HGET','jobs',n);if(!raw)return res.status(404).send('Not found');const j=JSON.parse(raw),B=type==='bill';
   if(!B&&!(j.price>0))return res.status(409).send('Your estimate is not ready yet. Please check again soon.');
   if(B&&['Ready to Collect','Delivered'].indexOf(j.status)<0)return res.status(409).send('Your bill will be available once your item is ready.');
   lines=[{name:j.item,desc:((j.cat||'')+(j.issue?' - '+j.issue:'')).slice(0,160),qty:j.qty,rate:j.price,gst:j.gr==null?18:j.gr}];gm=j.gm||'ex';
-  M={title:B?'Invoice':'Estimate',no:''+j.n,name:j.name,phone:j.phone,date:B?new Date():new Date(j.created),tid:'TKT-'+j.n,terms:B?'Thank you for doing business with us.':'Thank you for doing business with us. This estimate is valid for 7 days. Final bill may change if additional work is needed.'};
+  M={title:B?'Invoice':'Estimate',no:''+j.n,name:j.name,phone:j.phone,date:B?new Date():new Date(j.created),tid:'TKT-'+j.n,pay:B?(j.pay||'Pending'):'',paid:j.paid||0,terms:B?'Thank you for doing business with us.':'Thank you for doing business with us. This estimate is valid for 7 days. Final bill may change if additional work is needed.'};
  }
  const date=M.date.toLocaleDateString('en-GB',{timeZone:'Asia/Kolkata'}).replace(/\//g,'-');
  const doc=new PDFDocument({size:'A4',margin:40});
@@ -53,6 +53,8 @@ module.exports=async(req,res)=>{
  let r=ty+12;const row=(a,b)=>{doc.font('Helvetica').fontSize(10).fillColor('#111').text(a,330,r,{width:120}).text('Rs. '+fmt(b),440,r,{width:110,align:'right'});r+=18};
  row(gm==='inc'?'Taxable Value':'Sub Total',sub);if(g>0){row('SGST',g/2);row('CGST',g/2)}
  doc.rect(325,r-2,230,22).fill(P);doc.fillColor('#fff').font('Helvetica-Bold').fontSize(11).text('Total',332,r+3,{width:100}).text('Rs. '+fmt(tot),430,r+3,{width:120,align:'right'});r+=40;
+ const rec=M.pay==='Paid'?tot:M.pay==='Partial'?Math.min(M.paid||0,tot):null;
+ if(rec!=null){doc.font('Helvetica').fontSize(10).fillColor('#111').text('Amount Received',330,r-18,{width:120}).text('Rs. '+fmt(rec),440,r-18,{width:110,align:'right'});doc.font('Helvetica-Bold').text('Balance Due',330,r,{width:120}).text('Rs. '+fmt(Math.max(0,tot-rec)),440,r,{width:110,align:'right'});r+=24}
  doc.fillColor('#111').font('Helvetica-Bold').fontSize(10).text(M.title+' Amount In Words',40,ty+12,{width:260});
  doc.font('Helvetica').fontSize(9.5).text(words(tot),40,ty+28,{width:260});
  let by=Math.max(r,ty+110)+10;if(by>650){doc.addPage();by=50}

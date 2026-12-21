@@ -36,14 +36,14 @@ input:focus,select:focus,textarea:focus{outline:2px solid #ec4899;border-color:t
 <nav id="nav"></nav><main id="app"></main>
 <script>
 const ST=["Received","Diagnosing","Estimate Sent","In Repair","Ready to Collect","Delivered"];
-const CAT=["Laptop","Desktop","MacBook","CCTV","Projector","Networking","Printer","Other"];
+const CAT=["Laptop","Desktop","MacBook","CCTV","Projector","Networking","Printer","Data Recovery","Other"];
 const SH={name:"I.T. SOLUTIONS",addr:"C 121 DARIYAPUR SHOP NO. 1 RAJAJIPURAM",ph:"+919458668577",em:"itsoft2017@gmail.com",gst:"09BAFPA0823B1ZI"};
 let jobs=[],seq=1000,view="dash",cur=null,q="";
-let AUTO=false,ed=null,cq=null,cs=null,fm=null,per="all",tok=sessionStorage.getItem("tok");
+let pf="all",AUTO=false,ed=null,cq=null,cs=null,fm=null,per="all",tok=sessionStorage.getItem("tok");
 function save(j){if(j&&!j.tmp)api("PUT","/api/jobs",{job:j})}
 const inr=n=>"₹ "+Number(n).toLocaleString("en-IN",{minimumFractionDigits:2,maximumFractionDigits:2});
 const fd=t=>new Date(t).toLocaleString("en-IN",{day:"2-digit",month:"short",hour:"2-digit",minute:"2-digit"});
-const gr=j=>j.gr==null?18:j.gr,jc=j=>calc(j.gm||"ex",gr(j),j.qty*j.price),sub=j=>jc(j).sub,gst=j=>jc(j).g,tot=j=>jc(j).t,gl=j=>j.gm=="none"?"no GST":j.gm=="inc"?"incl. GST":"+ GST";
+const gr=j=>j.gr==null?18:j.gr,jc=j=>calc(j.gm||"ex",gr(j),j.qty*j.price),sub=j=>jc(j).sub,gst=j=>jc(j).g,tot=j=>jc(j).t,gl=j=>j.gm=="none"?"no GST":j.gm=="inc"?"incl. GST":"+ GST",due=j=>j.pay=="Paid"?0:Math.max(0,tot(j)-(j.paid||0)),pl=j=>j.pay=="Paid"?"✅ Paid":j.pay=="Partial"?"🟡 Part paid, due "+inr(due(j)):"⏳ Unpaid";
 const eta=j=>{const d=new Date(j.created);d.setDate(d.getDate()+j.days);return d.toLocaleDateString("en-IN",{day:"2-digit",month:"short",year:"numeric"})};
 const link=j=>location.origin+"/?t="+j.n;
 const id=j=>j.tmp?"Saving…":"TKT-"+j.n;
@@ -51,7 +51,7 @@ function msg(j,t){
  const f="\n\n— I.T. Solutions, "+SH.ph;
  if(t=="rec")return `Hello ${j.name}, thank you for choosing I.T. Solutions! We have received your ${j.item} (${j.cat}). Your ticket is *${id(j)}*.\nTrack progress: ${link(j)}\nExpected completion: ${eta(j)}`+f;
  if(t=="est")return `Hello ${j.name}, estimate for ${id(j)} (${j.item}):\nSub total ${inr(sub(j))}\n${gst(j)?"GST "+gr(j)+"% "+inr(gst(j))+"\n":""}*Total ${inr(tot(j))}*\nExpected time: ${j.days} day(s).\nEstimate PDF: ${pdf(j,"estimate")}\nPlease reply to approve.`+f;
- if(t=="rdy")return `Good news ${j.name}! Your ${j.item} (${id(j)}) is *ready to collect*.\nBill total: *${inr(tot(j))}*${gst(j)?" (incl. GST)":""}.\nBill PDF: ${pdf(j,"bill")}\nTrack: ${link(j)}\nBank: ICICI Bank, A/c 126505000758, IFSC ICIC0001265 (I.T. SOLUTIONS)\n\nThank you for trusting us! Please share your feedback, it takes 30 seconds:\n⭐ https://g.page/it-solutions-lucknow/review?gm`+f;
+ if(t=="rdy")return `Good news ${j.name}! Your ${j.item} (${id(j)}) is *ready to collect*.\nBill total: *${inr(tot(j))}*${gst(j)?" (incl. GST)":""}.${j.pay=="Paid"?" Paid in full.":j.paid>0?" Balance due: "+inr(due(j))+".":""}\nBill PDF: ${pdf(j,"bill")}\nTrack: ${link(j)}\nBank: ICICI Bank, A/c 126505000758, IFSC ICIC0001265 (I.T. SOLUTIONS)\n\nThank you for trusting us! Please share your feedback, it takes 30 seconds:\n⭐ https://g.page/it-solutions-lucknow/review?gm`+f;
  return `Update on ${id(j)} (${j.item}): status is now *${j.status}*.\nExpected completion: ${eta(j)}\nTrack: ${link(j)}`+f;}
 function wa(j,t){if(j.tmp){alert("Still saving, try again in a second");return}let p=j.phone.replace(/\D/g,"");if(p.length==10)p="91"+p;window.open("https://wa.me/"+p+"?text="+encodeURIComponent(msg(j,t)),"_blank")}
 function log(j,s,note){j.log.push({t:Date.now(),s,note:note||""})}
@@ -63,16 +63,16 @@ function render(){
  if(fm){A.innerHTML=formHTML(fm);return}if(cs){A.innerHTML=saleBillHTML(cs);return}if(cq){A.innerHTML=quoteHTML(cq);return}if(ed){A.innerHTML=editHTML(ed);return}if(cur){A.innerHTML=billHTML(cur);return}
  A.innerHTML=(V[view]||jobsHTML)();}
 function jobsHTML(){
- const L=jobs.filter(j=>(j.name+j.phone+j.item+id(j)).toLowerCase().includes(q.toLowerCase())).slice().reverse();
+ const L=jobs.filter(j=>(j.name+j.phone+j.item+id(j)).toLowerCase().includes(q.toLowerCase())&&(pf=="all"||(pf=="paid")==(j.pay=="Paid"))).slice().reverse();
  const open=jobs.filter(j=>j.status!="Delivered").length,rdy=jobs.filter(j=>j.status=="Ready to Collect").length;
- return `<div class="stats"><div class="st a"><b>${jobs.length}</b>Total jobs</div><div class="st b"><b>${open}</b>Open</div><div class="st c"><b>${rdy}</b>Ready to collect</div><div class="st d"><b>${jobs.filter(j=>j.status=="Delivered").length}</b>Delivered</div></div><div class="card"><input placeholder="Search name, phone, ticket…" value="${q}" oninput="q=this.value;render();this.focus()"></div>`+
+ return `<div class="stats"><div class="st a"><b>${jobs.length}</b>Total jobs</div><div class="st b"><b>${open}</b>Open</div><div class="st c"><b>${rdy}</b>Ready to collect</div><div class="st d"><b>${jobs.filter(j=>j.status=="Delivered").length}</b>Delivered</div></div><div class="card"><select style="width:auto" onchange="pf=this.value;render()"><option value="all" ${pf=="all"?"selected":""}>All payments</option><option value="unpaid" ${pf=="unpaid"?"selected":""}>Unpaid / part paid</option><option value="paid" ${pf=="paid"?"selected":""}>Paid</option></select><input placeholder="Search name, phone, ticket…" value="${q}" oninput="q=this.value;render();this.focus()"></div>`+
  (L.map(j=>`<div class="card jc s${ST.indexOf(j.status)}b"><div style="display:flex;justify-content:space-between;gap:8px"><b>${id(j)} · ${j.name}</b><span class="pill s${ST.indexOf(j.status)}">${j.status}</span></div>
- <div class="mu">${j.cat}: ${j.item} · ${j.phone} · ETA ${eta(j)}</div><div class="mu">${j.issue||""}</div><div>${inr(tot(j))} <span class="mu">${gl(j)} · Cost ${inr(j.cost||0)} · Profit ${inr(sub(j)-(j.cost||0))} · ${j.pay=="Paid"?"✅ Paid":"⏳ Unpaid"}</span></div>
+ <div class="mu">${j.cat}: ${j.item} · ${j.phone} · ETA ${eta(j)}</div><div class="mu">${j.issue||""}</div><div>${inr(tot(j))} <span class="mu">${gl(j)} · Cost ${inr(j.cost||0)} · Profit ${inr(sub(j)-(j.cost||0))} · ${pl(j)}</span></div>
  <select onchange="setSt(${j.n},this.value)">${ST.map(s=>`<option ${s==j.status?"selected":""}>${s}</option>`).join("")}</select>
- <div class="acts"><button class="w" onclick="wa(find(${j.n}),'rec')">WhatsApp: Received</button><button class="w" onclick="wa(find(${j.n}),'est')">Estimate</button><button class="w" onclick="wa(find(${j.n}),'upd')">Status</button><button class="w" onclick="wa(find(${j.n}),'rdy')">Ready + Bill</button>
+ <div class="acts"><select style="width:auto;margin:0" onchange="setPay(${j.n},this.value)">${[["Pending","⏳ Unpaid"],["Partial","🟡 Part paid"],["Paid","✅ Paid"]].map(([v,l])=>`<option value="${v}" ${(j.pay||"Pending")==v?"selected":""}>${l}</option>`).join("")}</select><button class="w" onclick="wa(find(${j.n}),'rec')">WhatsApp: Received</button><button class="w" onclick="wa(find(${j.n}),'est')">Estimate</button><button class="w" onclick="wa(find(${j.n}),'upd')">Status</button><button class="w" onclick="wa(find(${j.n}),'rdy')">Ready + Bill</button>
  <button class="g" onclick="cur=find(${j.n});render()">View bill</button><button class="g" onclick="openPdf(${j.n},'estimate')">Estimate PDF</button><button class="g" onclick="openPdf(${j.n},'bill')">Bill PDF</button><button class="g" onclick="edit(${j.n})">Edit price/ETA</button><button class="g" onclick="del(${j.n})">Delete</button></div></div>`).join("")||`<div class="card mu">No jobs yet. Tap “+ New Job”.</div>`)}
 function find(n){return jobs.find(j=>j.n==n)}
-function setSt(n,s){const j=find(n);j.status=s;log(j,s);save(j);AUTO||wa(j,s=="Ready to Collect"?"rdy":s=="Estimate Sent"?"est":"upd");render()}
+function setSt(n,s){const j=find(n);j.status=s;log(j,s);if(s=="Delivered"&&j.pay!="Paid"&&confirm("Has the customer paid in full? Press OK to mark as Paid.")){j.pay="Paid";j.paid=tot(j)}save(j);AUTO||wa(j,s=="Ready to Collect"?"rdy":s=="Estimate Sent"?"est":"upd");render()}
 function del(n){if(document.getElementById("c"+n)){jobs=jobs.filter(j=>j.n!=n);api("DELETE","/api/jobs?n="+n);render()}else{event.target.id="c"+n;event.target.textContent="Tap again to delete"}}
 function newHTML(){return `<div class="card"><div class="row"><div>Customer name<input id="f_name"></div><div>WhatsApp number<input id="f_phone" inputmode="tel" placeholder="9876543210"></div>
  <div>Category<select id="f_cat">${CAT.map(c=>`<option>${c}</option>`).join("")}</select></div><div>Item / model<input id="f_item" placeholder="e.g. HP laptop, 4-camera CCTV"></div>
@@ -93,10 +93,10 @@ function billHTML(j,nb){const final=ST.indexOf(j.status)>=4;
  `<div class="bill"><b style="font-size:18px">${SH.name}</b><br>${SH.addr}<br>Phone: ${SH.ph} · ${SH.em}<br>GSTIN: ${SH.gst} · State: 09-Uttar Pradesh<h2>${final?"Invoice":"Estimate"}</h2>
  <p><b>For:</b> ${j.name} (${j.phone})<br>${final?"Invoice":"Estimate"} No.: ${j.n} · Date: ${new Date(j.created).toLocaleDateString("en-IN")} · Ticket ${id(j)}</p>
  <table><tr><th>#</th><th>Item</th><th>Qty</th><th>Price/unit</th><th>GST</th><th>Amount</th></tr><tr><td>1</td><td><b>${j.item}</b><br>${j.issue||""}</td><td>${j.qty}</td><td>${inr(j.price)}</td><td>${inr(gst(j))}</td><td>${inr(tot(j))}</td></tr></table>
- <p style="text-align:right">Sub Total ${inr(sub(j))}<br>${gst(j)?`SGST ${gr(j)/2}% ${inr(gst(j)/2)}<br>CGST ${gr(j)/2}% ${inr(gst(j)/2)}<br>`:"GST not applicable<br>"}<b>Total ${inr(tot(j))}</b></p>
+ <p style="text-align:right">Sub Total ${inr(sub(j))}<br>${gst(j)?`SGST ${gr(j)/2}% ${inr(gst(j)/2)}<br>CGST ${gr(j)/2}% ${inr(gst(j)/2)}<br>`:"GST not applicable<br>"}<b>Total ${inr(tot(j))}</b>${j.pay=="Paid"||j.pay=="Partial"?`<br>Received ${inr(j.pay=="Paid"?tot(j):j.paid||0)}<br><b>Balance ${inr(due(j))}</b>`:""}</p>
  <p><b>Pay To:</b> ICICI Bank Ltd., Rajajipuram · A/c 126505000758 · IFSC ICIC0001265 · I.T. SOLUTIONS<br>Thank you for doing business with us.</p><p style="text-align:right">For: ${SH.name}<br><b>Authorized Signatory</b></p></div>`}
-function sheetHTML(){const H=["Ticket","Date","Name","Phone","Category","Item","Issue","Qty","Price","Total incl GST","Status","ETA","Purchase cost","Profit","Payment"];
- const T=[H].concat(jobs.map(j=>[id(j),new Date(j.created).toLocaleDateString("en-IN"),j.name,j.phone,j.cat,j.item,(j.issue||"").replace(/\s+/g," "),j.qty,j.price,tot(j).toFixed(2),j.status,eta(j),j.cost||0,(sub(j)-(j.cost||0)).toFixed(2),j.pay||"Pending"])).map(r=>r.join("\t")).join("\n");
+function sheetHTML(){const H=["Ticket","Date","Name","Phone","Category","Item","Issue","Qty","Price","Total incl GST","Status","ETA","Purchase cost","Profit","Payment","Received"];
+ const T=[H].concat(jobs.map(j=>[id(j),new Date(j.created).toLocaleDateString("en-IN"),j.name,j.phone,j.cat,j.item,(j.issue||"").replace(/\s+/g," "),j.qty,j.price,tot(j).toFixed(2),j.status,eta(j),j.cost||0,(sub(j)-(j.cost||0)).toFixed(2),j.pay||"Pending",j.paid||0])).map(r=>r.join("\t")).join("\n");
  return `<div class="card"><b>Copy to Google Sheets</b><p class="mu">Tap the box, select all, copy, then paste into cell A1 of your Google Sheet.</p><textarea rows="12" readonly onclick="this.select()">${T}</textarea></div>`}
 const D={quotes:[],sales:[],products:[],purchases:[],expenses:[]};let SD=null;const COL={inv:"products",pur:"purchases",exp:"expenses"};
 const num=x=>+x||0,pad=n=>("000"+n).slice(-4),invId=s=>s.tmp?"Saving…":"INV-"+pad(s.n),dt=t=>new Date(t).toLocaleDateString("en-IN"),nm=s=>String(s||"").replace(/[<>"`]/g,"");
@@ -107,7 +107,7 @@ const tile=(c,v,l)=>`<div class="st ${c}"><b>${v}</b>${l}</div>`;
 const ER=(c,m,item,n)=>api(m,"/api/erp?c="+c+(n?"&n="+n:""),item?{item}:undefined);
 function fin(f){const J=jobs.filter(j=>ST.indexOf(j.status)>=4&&doneAt(j)>=f),Sl=D.sales.filter(s=>s.created>=f),E=D.expenses.filter(e=>e.created>=f),Pu=D.purchases.filter(p=>p.created>=f);
  const jr=J.reduce((a,j)=>a+sub(j),0),jc=J.reduce((a,j)=>a+(j.cost||0),0),sr=Sl.reduce((a,s)=>a+ssub(s),0),sc=Sl.reduce((a,s)=>a+scost(s),0),ex=E.reduce((a,e)=>a+e.amount,0),pu=Pu.reduce((a,p)=>a+p.qty*p.cost,0);
- return{J,Sl,jr,jc,sr,sc,ex,pu,rev:jr+sr,cogs:jc+sc,gp:jr+sr-jc-sc,net:jr+sr-jc-sc-ex,gstc:J.reduce((a,j)=>a+gst(j),0)+Sl.reduce((a,s)=>a+sgs(s),0),pend:J.filter(j=>j.pay!="Paid").reduce((a,j)=>a+tot(j),0)+Sl.filter(s=>s.pay!="Paid").reduce((a,s)=>a+stot(s),0)}}
+ return{J,Sl,jr,jc,sr,sc,ex,pu,rev:jr+sr,cogs:jc+sc,gp:jr+sr-jc-sc,net:jr+sr-jc-sc-ex,gstc:J.reduce((a,j)=>a+gst(j),0)+Sl.reduce((a,s)=>a+sgs(s),0),pend:J.reduce((a,j)=>a+due(j),0)+Sl.filter(s=>s.pay!="Paid").reduce((a,s)=>a+stot(s),0)}}
 function dashV(){const f=fin(fromT("month")),low=D.products.filter(p=>p.stock<=p.min),open=jobs.filter(j=>j.status!="Delivered").length;
  return `<div class="card"><b>This month</b> <span class="mu">completed repair jobs + direct sales</span></div><div class="stats">${tile("a",inr(f.rev),"Revenue")}${tile("c",inr(f.gp),"Gross profit")}${tile("b",inr(f.ex),"Expenses")}${tile("d",inr(f.net),"Net profit")}${tile("e",inr(f.pend),"Payments pending")}${tile("f",open,"Open repair jobs")}</div>
 <div class="card"><b>⚠️ Low stock (${low.length})</b>${low.map(p=>`<div class="mu">${p.name}: ${p.stock} left (alert at ${p.min})</div>`).join("")||'<div class="mu">All stocked up.</div>'}</div>
@@ -166,12 +166,16 @@ function saveF(){const f=fm,c=COL[f.t],it=Object.assign({},f.it);F[f.t].forEach(
  else{it.tmp=1;D[c].push(it);ER(c,"POST",it).then(r=>{it.n=r.n;delete it.tmp;(r.products||[]).forEach(p=>{const i=D.products.findIndex(x=>x.n==p.n);if(i>=0)D.products[i]=p;else D.products.push(p)});render()})}
  render()}
 function custV(){const m={},k=p=>String(p||"").replace(/\D/g,"").slice(-10),g=(p,n)=>m[k(p)||n]||(m[k(p)||n]={name:n,phone:p,jobs:0,sales:0,billed:0,pend:0});
- jobs.forEach(j=>{const c=g(j.phone,j.name);c.jobs++;if(ST.indexOf(j.status)>=4){c.billed+=tot(j);if(j.pay!="Paid")c.pend+=tot(j)}});
+ jobs.forEach(j=>{const c=g(j.phone,j.name);c.jobs++;if(ST.indexOf(j.status)>=4){c.billed+=tot(j);c.pend+=due(j)}});
  D.sales.forEach(s=>{const c=g(s.phone,s.name);c.sales++;c.billed+=stot(s);if(s.pay!="Paid")c.pend+=stot(s)});
  const A=Object.values(m).sort((a,b)=>b.billed-a.billed);
  return `<div class="card mt"><b>${A.length} customers</b><table><tr><th>Name</th><th>Mobile</th><th>Jobs</th><th>Sales</th><th>Billed</th><th>Pending</th></tr>${A.map(c=>`<tr><td>${c.name}</td><td>${c.phone||""}</td><td>${c.jobs}</td><td>${c.sales}</td><td>${inr(c.billed)}</td><td class="${c.pend?"lo":""}">${inr(c.pend)}</td></tr>`).join("")}</table></div>`}
 const V={quo:quoV,dash:dashV,rep:repV,new:newHTML,sheet:sheetHTML,sale:saleV,inv:invV,pur:purV,exp:expV,cust:custV};
 async function load(){const r=await api("GET","/api/erp");jobs=r.jobs.concat(jobs.filter(x=>x.tmp));D.sales=r.sales.concat(D.sales.filter(x=>x.tmp));D.quotes=r.quotes.concat(D.quotes.filter(x=>x.tmp));D.products=r.products;D.purchases=r.purchases.concat(D.purchases.filter(x=>x.tmp));D.expenses=r.expenses.concat(D.expenses.filter(x=>x.tmp));AUTO=r.auto;render();fetch("/api/jobs?ping=1").catch(()=>{})}
+function setPay(n,v){const j=find(n);if(j.tmp){alert("Still saving, try again in a second");render();return}
+ if(v=="Paid"){j.pay="Paid";j.paid=tot(j)}else if(v=="Pending"){j.pay="Pending";j.paid=0}
+ else{const a=prompt("Amount received so far (Rs)",j.paid||"");if(a===null){render();return}const x=Math.min(num(a),tot(j));j.paid=x;j.pay=x>=tot(j)?"Paid":x>0?"Partial":"Pending"}
+ save(j);render()}
 async function api(m,u,b){const r=await fetch(u,{method:m,headers:{"Content-Type":"application/json",Authorization:"Bearer "+tok},body:b?JSON.stringify(b):undefined});if(r.status==401){logout();throw 0}return r.json()}
 
 function logout(){sessionStorage.removeItem("tok");tok=null;showLogin()}
@@ -184,9 +188,9 @@ function edit(n){ed=find(n);render()}
 function editHTML(j){return `<div class="card"><h2 style="margin-top:0">✏️ ${id(j)} · ${j.name}</h2><div class="mu">${j.cat}: ${j.item}</div><div class="row">
 <div>Quantity<input id="e_qty" type="number" value="${j.qty}"></div><div>Selling price per unit ₹<input id="e_price" type="number" value="${j.price}"></div>
 <div>Purchase cost / parts cost (total) ₹<input id="e_cost" type="number" value="${j.cost||0}"></div><div>Expected days<input id="e_days" type="number" value="${j.days}"></div>
-<div>Purchased from / parts note<input id="e_sup" value="${j.sup||""}"></div><div>Payment<select id="e_pay"><option ${j.pay!="Paid"?"selected":""}>Pending</option><option ${j.pay=="Paid"?"selected":""}>Paid</option></select></div><div>GST option<select id="e_gm"><option value="ex" ${(j.gm||"ex")=="ex"?"selected":""}>Add GST on top of price</option><option value="inc" ${j.gm=="inc"?"selected":""}>Price already includes GST</option><option value="none" ${j.gm=="none"?"selected":""}>No GST</option></select></div><div>GST rate %<select id="e_gr">${[0,5,12,18,28].map(r=>`<option ${r==gr(j)?"selected":""}>${r}</option>`).join("")}</select></div></div>
+<div>Purchased from / parts note<input id="e_sup" value="${j.sup||""}"></div><div>Payment<select id="e_pay"><option ${(j.pay||"Pending")=="Pending"?"selected":""}>Pending</option><option ${j.pay=="Partial"?"selected":""}>Partial</option><option ${j.pay=="Paid"?"selected":""}>Paid</option></select></div><div>Amount received so far ₹<input id="e_paid" type="number" value="${j.paid||0}"></div><div>GST option<select id="e_gm"><option value="ex" ${(j.gm||"ex")=="ex"?"selected":""}>Add GST on top of price</option><option value="inc" ${j.gm=="inc"?"selected":""}>Price already includes GST</option><option value="none" ${j.gm=="none"?"selected":""}>No GST</option></select></div><div>GST rate %<select id="e_gr">${[0,5,12,18,28].map(r=>`<option ${r==gr(j)?"selected":""}>${r}</option>`).join("")}</select></div></div>
 <p class="mu">Profit = selling price (before GST) − purchase cost. Current: <b>${inr(sub(j)-(j.cost||0))}</b></p><div class="acts"><button onclick="saveEdit()">Save</button><button class="g" onclick="ed=null;render()">Cancel</button></div></div>`}
-function saveEdit(){const j=ed,g=k=>document.getElementById("e_"+k).value;j.qty=+g("qty")||1;j.price=+g("price")||0;j.cost=+g("cost")||0;j.days=+g("days")||0;j.sup=g("sup").replace(/[<>"]/g,"");j.pay=g("pay");j.gm=g("gm");j.gr=+g("gr");ed=null;save(j);render()}
+function saveEdit(){const j=ed,g=k=>document.getElementById("e_"+k).value;j.qty=+g("qty")||1;j.price=+g("price")||0;j.cost=+g("cost")||0;j.days=+g("days")||0;j.sup=g("sup").replace(/[<>"]/g,"");j.pay=g("pay");j.gm=g("gm");j.gr=+g("gr");j.paid=j.pay=="Paid"?tot(j):j.pay=="Pending"?0:Math.min(num(g("paid")),tot(j));ed=null;save(j);render()}
 function repHTML(){const n=new Date(),from=per=="today"?new Date(n.getFullYear(),n.getMonth(),n.getDate()).getTime():per=="month"?new Date(n.getFullYear(),n.getMonth(),1).getTime():0;
  const D=jobs.filter(j=>ST.indexOf(j.status)>=4&&doneAt(j)>=from),sm=f=>D.reduce((a,j)=>a+f(j),0),S=sm(sub),C=sm(j=>j.cost||0),G=sm(gst),Pn=D.filter(j=>j.pay!="Paid").reduce((a,j)=>a+tot(j),0);
  return `<div class="card">Period <select style="width:auto" onchange="per=this.value;render()"><option value="all" ${per=="all"?"selected":""}>All time</option><option value="month" ${per=="month"?"selected":""}>This month</option><option value="today" ${per=="today"?"selected":""}>Today</option></select>
