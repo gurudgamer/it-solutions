@@ -25,7 +25,7 @@ module.exports=async(req,res)=>{
   if(!B&&!(j.price>0))return res.status(409).send('Your estimate is not ready yet. Please check again soon.');
   if(B&&['Ready to Collect','Delivered'].indexOf(j.status)<0)return res.status(409).send('Your bill will be available once your item is ready.');
   lines=[{name:j.item,desc:((j.cat||'')+(j.issue?' - '+j.issue:'')).slice(0,160),qty:j.qty,rate:j.price,gst:j.gr==null?18:j.gr}];gm=j.gm||'ex';
-  M={title:B?'Invoice':'Estimate',no:''+j.n,name:j.name,phone:j.phone,date:B?new Date():new Date(j.created),tid:'TKT-'+j.n,pay:B?(j.pay||'Pending'):'',paid:j.paid||0,terms:B?'Thank you for doing business with us.':'Thank you for doing business with us. This estimate is valid for 7 days. Final bill may change if additional work is needed.'};
+  M={title:B?'Invoice':'Estimate',no:''+j.n,name:j.name,phone:j.phone+(j.alt?' / '+j.alt:''),date:B?new Date():new Date(j.created),tid:'TKT-'+j.n,pay:B?(j.pay||'Pending'):'',paid:j.paid||0,terms:B?'Thank you for doing business with us.':'Thank you for doing business with us. This estimate is valid for 7 days. Final bill may change if additional work is needed.'};
  }
  const date=M.date.toLocaleDateString('en-GB',{timeZone:'Asia/Kolkata'}).replace(/\//g,'-');
  const doc=new PDFDocument({size:'A4',margin:40});
