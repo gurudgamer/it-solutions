@@ -17,6 +17,6 @@ module.exports=async(req,res)=>{try{
   await L.r('HSET',c,''+it.n,JSON.stringify(it));
   return res.json({n:it.n,k:c==='sales'?L.pk('s'+it.n):undefined,products:up})}
  if(req.method==='PUT'){await L.r('HSET',c,''+it.n,JSON.stringify(it));return res.json({ok:true})}
- if(req.method==='DELETE'){await L.r('HDEL',c,''+(req.query.n||''));return res.json({ok:true})}
+ if(req.method==='DELETE'){if(!L.isSuper(req))return res.status(403).json({error:'Only the super admin can delete'});await L.r('HDEL',c,''+(req.query.n||''));return res.json({ok:true})}
  res.status(405).end();
  }catch(e){res.status(500).json({error:String(e.message||e)})}};

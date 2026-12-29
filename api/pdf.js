@@ -8,17 +8,17 @@ module.exports=async(req,res)=>{
  try{
  if(req.query.ping)return res.json({ok:1});
  const n=(''+(req.query.n||'')).replace(/\D/g,''),k=''+(req.query.k||''),type=['bill','sale','quote'].includes(req.query.type)?req.query.type:'estimate',P='#6c63d8';
- let lines,M,gm='ex';
+ let lines,M,gm='ex',disc=0;
  if(type==='quote'){
   if(!n||!L.eq(k,L.pk('q'+n)))return res.status(403).send('Invalid link');
   const raw=await L.r('HGET','quotes',n);if(!raw)return res.status(404).send('Not found');const q=JSON.parse(raw);
-  lines=q.lines.map(l=>({name:l.name,desc:'',qty:l.qty,rate:l.rate,gst:l.gst||0}));gm=q.gm||'ex';
+  lines=q.lines.map(l=>({name:l.name,desc:'',qty:l.qty,rate:l.rate,gst:l.gst||0}));gm=q.gm||'ex';disc=q.disc||0;
   M={title:'Quotation',no:'QT-'+('000'+n).slice(-4),name:q.name,phone:q.phone||'',date:new Date(q.created),tid:'',terms:'This quotation is valid for '+(q.valid||7)+' days.'+(q.note?' '+q.note:'')};
  }else if(type==='sale'){
   if(!n||!L.eq(k,L.pk('s'+n)))return res.status(403).send('Invalid link');
   const raw=await L.r('HGET','sales',n);if(!raw)return res.status(404).send('Not found');const s=JSON.parse(raw);
-  lines=s.lines.map(l=>({name:l.name,desc:'',qty:l.qty,rate:l.rate,gst:l.gst||0}));gm=s.gm||'ex';
-  M={title:'Invoice',no:'INV-'+('000'+n).slice(-4),name:s.name,phone:s.phone||'',date:new Date(s.created),tid:'',pay:s.pay,terms:'Thank you for shopping with us.'};
+  lines=s.lines.map(l=>({name:l.name,desc:'',qty:l.qty,rate:l.rate,gst:l.gst||0}));gm=s.gm||'ex';disc=s.disc||0;
+  M={title:'Invoice',no:'INV-'+('000'+n).slice(-4),name:s.name,phone:s.phone||'',date:new Date(s.created),tid:'',pay:s.pay,paid:s.paid||0,terms:'Thank you for shopping with us.'};
  }else{
   if(!n||!L.eq(k,L.pk(n)))return res.status(403).send('Invalid link');
   const raw=await L.r('HGET','jobs',n);if(!raw)return res.status(404).send('Not found');const j=JSON.parse(raw),B=type==='bill';
@@ -42,8 +42,8 @@ module.exports=async(req,res)=>{
  doc.font('Helvetica').text('No.: '+M.no,355,184,{width:200,align:'right'}).text('Date: '+date,355,198,{width:200,align:'right'});if(M.tid)doc.text('Ticket: '+M.tid,355,212,{width:200,align:'right'});
  doc.rect(40,240,515,24).fill(P);doc.fillColor('#fff').font('Helvetica-Bold').fontSize(9);
  doc.text('#',48,248).text('Item name',70,248).text('Qty',300,248,{width:40,align:'right'}).text(gm==='inc'?'Rate (incl.)':'Rate',345,248,{width:70,align:'right'}).text('GST',420,248,{width:60,align:'right'}).text('Amount',485,248,{width:65,align:'right'});
- let y=276,sub=0,g=0;
- let tot=0;lines.forEach((l,i)=>{const c=L.calc(gm,l.gst,l.qty*l.rate),s=c.sub,gg=c.g;sub+=s;g+=gg;tot+=c.t;if(y>640){doc.addPage();y=50}
+ const B0=lines.reduce((a,l)=>a+l.qty*l.rate,0),f=B0>0&&disc>0?Math.max(0,1-disc/B0):1;let y=276,sub=0,g=0;
+ let tot=0;lines.forEach((l,i)=>{const c=L.calc(gm,l.gst,l.qty*l.rate*f),s=c.sub,gg=c.g;sub+=s;g+=gg;tot+=c.t;if(y>640){doc.addPage();y=50}
   doc.font('Helvetica-Bold').fontSize(10).fillColor('#111').text(''+(i+1),48,y).text(l.name,70,y,{width:220});const h=doc.y;
   if(l.desc)doc.font('Helvetica').fontSize(8.5).fillColor('#555').text(l.desc,70,h+1,{width:220});
   doc.fillColor('#111').font('Helvetica').fontSize(9.5).text(''+l.qty,300,y,{width:40,align:'right'}).text('Rs. '+fmt(l.rate),345,y,{width:70,align:'right'}).text(gm==='none'?'-':'Rs. '+fmt(gg),420,y,{width:60,align:'right'}).text('Rs. '+fmt(c.t),485,y,{width:65,align:'right'});
@@ -56,7 +56,7 @@ module.exports=async(req,res)=>{
  const rec=M.pay==='Paid'?tot:M.pay==='Partial'?Math.min(M.paid||0,tot):null;
  if(rec!=null){doc.font('Helvetica').fontSize(10).fillColor('#111').text('Amount Received',330,r-18,{width:120}).text('Rs. '+fmt(rec),440,r-18,{width:110,align:'right'});doc.font('Helvetica-Bold').text('Balance Due',330,r,{width:120}).text('Rs. '+fmt(Math.max(0,tot-rec)),440,r,{width:110,align:'right'});r+=24}
  doc.fillColor('#111').font('Helvetica-Bold').fontSize(10).text(M.title+' Amount In Words',40,ty+12,{width:260});
- doc.font('Helvetica').fontSize(9.5).text(words(tot),40,ty+28,{width:260});
+ doc.font('Helvetica').fontSize(9.5).text(words(tot),40,ty+28,{width:260});if(disc>0)doc.text('Discount given: Rs. '+fmt(disc),40,ty+62,{width:260});
  let by=Math.max(r,ty+110)+10;if(by>650){doc.addPage();by=50}
  doc.font('Helvetica-Bold').fontSize(10).text('Terms And Conditions',40,by);doc.font('Helvetica').fontSize(9.5).text(M.terms,40,by+15,{width:300});
  doc.font('Helvetica-Bold').text('Pay To:',40,by+60);
