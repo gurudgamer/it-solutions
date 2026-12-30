@@ -10,6 +10,6 @@ module.exports=async(req,res)=>{
  const u=JSON.parse(raw);
  if(u.hash)return res.status(409).json({error:'Already registered. Please log in.'});
  u.salt=crypto.randomBytes(16).toString('hex');u.hash=L.hashPw(pw,u.salt);u.registered=Date.now();
- await L.r('HSET','users',id,JSON.stringify(u));res.json({ok:true});
+ await L.r('HSET','users',id,JSON.stringify(u));await L.act(id,'Registered','Staff user created a password');res.json({ok:true});
  }catch(e){res.status(500).json({error:'Server error'})}
 };

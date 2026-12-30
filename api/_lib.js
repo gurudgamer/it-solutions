@@ -10,6 +10,10 @@ const uk=u=>(''+(u||'')).trim().toLowerCase();
 const hashPw=(pw,salt)=>crypto.scryptSync(''+pw,salt,32).toString('hex');
 async function col(c){const a=(await r('HGETALL',c))||[];const o=[];for(let i=1;i<a.length;i+=2)o.push(JSON.parse(a[i]));return o.sort((x,y)=>x.n-y.n)}
 function auth(req){const t=(req.headers.authorization||'').replace('Bearer ','');const[p,g]=t.split('.');if(!p||!g)return null;const a=Buffer.from(sign(p)),b=Buffer.from(g);if(a.length!==b.length||!crypto.timingSafeEqual(a,b))return null;try{const d=JSON.parse(Buffer.from(p,'base64url').toString());return d.e>Date.now()?d:null}catch(e){return null}}
+const scrub=o=>{for(const k in o){const v=o[k];if(typeof v==='string')o[k]=v.replace(/[<>"]/g,'');else if(v&&typeof v==='object')scrub(v)}return o};
+const who=req=>{const a=auth(req);return a?a.u||'super admin':'?'};
+async function act(u,a,d){try{await r('LPUSH','log',JSON.stringify({t:Date.now(),u:u||'?',a,d:(d||'').slice(0,160)}));await r('LTRIM','log',0,1999)}catch(e){}}
+const stamp=(it,req,isNew)=>{const u=who(req);if(isNew)it.cb=u;it.eb=u;it.et=Date.now();return it};
 const ok=req=>!!auth(req),isSuper=req=>{const a=auth(req);return !!a&&a.r==='super'};
 const eq=(a,b)=>{const x=Buffer.from(''+a),y=Buffer.from(''+b);return x.length===y.length&&crypto.timingSafeEqual(x,y)};
 const pk=n=>sign('pdf'+n).slice(0,24);
@@ -28,4 +32,4 @@ function msg(j,t,o){const f='\n\n— I.T. Solutions, +919458668577',l=o+'/?t='+j
  return `Update on TKT-${j.n} (${j.item}): status is now *${j.status}*.\nTrack: ${l}`+f}
 async function notify(j,t,o){await send(j,{type:'text',text:{body:msg(j,t,o)}});
  if(t==='est'||t==='rdy')await send(j,{type:'document',document:{link:pdfUrl(j,t==='rdy'?'bill':'estimate',o),filename:(t==='rdy'?'Bill':'Estimate')+'-TKT-'+j.n+'.pdf'}})}
-module.exports={r,mk,ok,auth,isSuper,uk,hashPw,col,eq,pk,all,notify,cats,auto,sub,tot,calc,jc};
+module.exports={r,mk,scrub,who,act,stamp,ok,auth,isSuper,uk,hashPw,col,eq,pk,all,notify,cats,auto,sub,tot,calc,jc};

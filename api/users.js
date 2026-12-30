@@ -8,10 +8,10 @@ module.exports=async(req,res)=>{
   if(id===L.uk(process.env.ADMIN_USER))return res.status(400).json({error:'That ID is the super admin'});
   if(await L.r('HEXISTS','users',id))return res.status(409).json({error:'This user already exists'});
   if(await L.r('HLEN','users')>=3)return res.status(400).json({error:'Maximum 3 staff users. Remove one first.'});
-  await L.r('HSET','users',id,JSON.stringify({user:id,created:Date.now(),hash:null}));return res.json({ok:true})}
+  await L.r('HSET','users',id,JSON.stringify({user:id,created:Date.now(),hash:null}));await L.act(L.who(req),'User added',id);return res.json({ok:true})}
  const id=L.uk(req.query.u);
- if(req.method==='PUT'){const raw=await L.r('HGET','users',id);if(!raw)return res.status(404).json({error:'Not found'});const u=JSON.parse(raw);u.hash=null;u.salt=null;await L.r('HSET','users',id,JSON.stringify(u));return res.json({ok:true})}
- if(req.method==='DELETE'){await L.r('HDEL','users',id);return res.json({ok:true})}
+ if(req.method==='PUT'){const raw=await L.r('HGET','users',id);if(!raw)return res.status(404).json({error:'Not found'});const u=JSON.parse(raw);u.hash=null;u.salt=null;await L.r('HSET','users',id,JSON.stringify(u));await L.act(L.who(req),'Password reset',id);return res.json({ok:true})}
+ if(req.method==='DELETE'){await L.r('HDEL','users',id);await L.act(L.who(req),'User removed',id);return res.json({ok:true})}
  res.status(405).end();
  }catch(e){res.status(500).json({error:String(e.message||e)})}
 };
